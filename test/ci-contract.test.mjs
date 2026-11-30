@@ -17,9 +17,9 @@ const pins = {
   setupPython: "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
   uploadArtifact: "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
   downloadArtifact: "9000827ccba6bdab643e8b6fd33ac0654aef8333",
-  codeql: "33d7b85da1a04171e211befe2c739303b9a4c066",
+  codeql: "1bd86f2fdb4b86187fa4059f16f31a3202acc9ea",
   pypiPublish: "7245906fb61fa33a13554f9d5fb856fe61758086",
-  zizmor: "45d7276c9ca790aabd705e31ca99c6185c3e76dd",
+  zizmor: "1b4550e929643b8b26a62303c6bd64814271a4f1",
 };
 
 function assertedActionPins(workflow) {
@@ -30,6 +30,22 @@ function assertedActionPins(workflow) {
   }
   return uses;
 }
+
+function singleActionPin(workflow, identity) {
+  const matches = assertedActionPins(workflow).filter((action) => action.startsWith(`${identity}@`));
+  assert.equal(matches.length, 1, `${identity} must occur exactly once`);
+  return matches[0].slice(identity.length + 1);
+}
+
+test("updatable action identities remain unique and pinned to full commit SHAs", () => {
+  assert.throws(() => singleActionPin("- uses: zizmorcore/zizmor-action@v0.9.2", "zizmorcore/zizmor-action"));
+  assert.throws(() => singleActionPin("- uses: other/zizmor-action@0123456789012345678901234567890123456789", "zizmorcore/zizmor-action"));
+  const pin = "0123456789012345678901234567890123456789";
+  assert.throws(() => singleActionPin(`- uses: zizmorcore/zizmor-action@${pin}\n- uses: zizmorcore/zizmor-action@${pin}`, "zizmorcore/zizmor-action"));
+  const init = singleActionPin(codeql, "github/codeql-action/init");
+  const analyze = singleActionPin(codeql, "github/codeql-action/analyze");
+  assert.equal(init, analyze, "CodeQL init and analyze must use the same reviewed commit");
+});
 
 test("package policy is exact and fail closed", () => {
   assert.equal((packageSource.match(/^  "engines": \{$/gmu) ?? []).length, 1);

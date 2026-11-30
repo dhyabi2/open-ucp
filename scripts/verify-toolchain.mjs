@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { assertPythonToolchain } from "./python-toolchain-contract.mjs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const packageSource = read("package.json");
@@ -34,8 +35,8 @@ const npmUserAgent = process.env.npm_config_user_agent ?? "";
 assert.match(npmUserAgent, /(?:^|\s)npm\/12\.0\.2(?:\s|$)/u, "npm 12.0.2 is required");
 
 const pyproject = read("pyproject.toml");
+assertPythonToolchain(read("requirements-dev.txt"), pyproject);
 for (const marker of [
-  'requires = ["setuptools==84.2.1"]',
   'requires-python = ">=3.11,<3.15"',
   'license = "MIT"',
   'where = ["python"]',

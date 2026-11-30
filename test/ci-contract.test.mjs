@@ -164,7 +164,7 @@ test("Python packaging is single-source and excludes tests", () => {
     "build==1.6.1",
     "pip-audit==2.10.1",
     "PyYAML==6.0.3",
-    "ruff==0.17.3",
+    "ruff==0.17.5",
     "setuptools==84.2.1",
     "twine==7.0.0",
   ]);

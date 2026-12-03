@@ -257,6 +257,20 @@ describe('4. X402 Payment Protocol Engine', () => {
     }
   });
 
+  test('signs the payment proof amount as toFixed(2), pinned for the Python port', () => {
+    // python/tests/test_x402.py verifies this same signature; 0.125 is the
+    // binary tie where toFixed(2) gives "0.13" and Python's :.2f gives "0.12".
+    const parity = new X402PaymentHandler({ secretKey: 'shared-x402-parity-secret' });
+    const token = parity.createPaymentProofToken({
+      quoteId: 'parity-quote', amount: 0.125, currency: 'USD', payerId: 'agent',
+      expiresAt: '2099-01-01T00:00:00.000Z'
+    });
+    const proof = JSON.parse(Buffer.from(token.slice(5), 'base64url').toString('utf8'));
+    assert.strictEqual(proof.sig, '135f8bd59b19f30da2510eb65f8a974d9b90008b268cb8225b79a0c4002ee937');
+    assert.strictEqual(parity.verifyPayment(token).verified, true);
+    assert.strictEqual(parity.createChallenge({ amount: 0.125 }).headers['X-402-Amount'], '0.13');
+  });
+
   test('should reject invalid or expired payment tokens', () => {
     const invalidToken = 'x402_invalid_base64_blob';
     const res = handler.verifyPayment(invalidToken);

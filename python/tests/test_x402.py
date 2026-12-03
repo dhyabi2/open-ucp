@@ -86,6 +86,29 @@ class TestUCPX402(unittest.TestCase):
                 modified = "x402_" + base64.urlsafe_b64encode(json.dumps(proof).encode()).decode().rstrip("=")
                 self.assertFalse(self.handler.verify_payment(modified).verified)
 
+    def test_payment_token_amount_matches_typescript_to_fixed(self):
+        # Signature the TypeScript handler produces for amount 0.125: toFixed(2)
+        # rounds the exact binary tie up to "0.13", where Python's :.2f gives "0.12".
+        # Pinned in test/ucp.test.js as well.
+        handler = X402PaymentHandler(secret_key="shared-x402-parity-secret")
+        expected_sig = "135f8bd59b19f30da2510eb65f8a974d9b90008b268cb8225b79a0c4002ee937"
+        fields = {
+            "quoteId": "parity-quote", "amount": 0.125, "currency": "USD",
+            "payerId": "agent", "expiresAt": "2099-01-01T00:00:00.000Z", "sig": expected_sig,
+        }
+        ts_token = "x402_" + base64.urlsafe_b64encode(json.dumps(fields).encode()).decode().rstrip("=")
+        self.assertTrue(handler.verify_payment(ts_token).verified)
+
+        token = handler.create_payment_proof_token(
+            quote_id="parity-quote", amount=0.125, currency="USD",
+            payer_id="agent", expires_at="2099-01-01T00:00:00.000Z"
+        )
+        encoded = token[5:]
+        proof = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+        self.assertEqual(proof["sig"], expected_sig)
+        _, headers = handler.create_challenge(amount=0.125)
+        self.assertEqual(headers["X-402-Amount"], "0.13")
+
 
 if __name__ == "__main__":
     unittest.main()

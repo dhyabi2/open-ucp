@@ -15,6 +15,7 @@ import secrets
 from typing import Optional, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 from .types import X402Challenge, PaymentVerificationResult
+from .negotiation import _js_to_fixed_2
 
 
 class X402PaymentHandler:
@@ -68,7 +69,7 @@ class X402PaymentHandler:
                 raise ValueError("Nano challenges require XNO and a nano_ pay-to address")
         ttl = ttl_seconds or self.challenge_ttl_seconds
         expires_at = (datetime.now(timezone.utc) + timedelta(seconds=ttl)).isoformat()
-        amount_str = raw_to_xno(int(xno_to_raw(amount))) if target_curr == "XNO" else f"{amount:.2f}"
+        amount_str = raw_to_xno(int(xno_to_raw(amount))) if target_curr == "XNO" else _js_to_fixed_2(amount)
 
         challenge_header = f'X-402 realm="UCP", pay_to="{target_pay_to}", amount="{amount_str}", currency="{target_curr}", network="{target_net}"'
         if quote_id:
@@ -129,7 +130,9 @@ class X402PaymentHandler:
         expires_at: Optional[str] = None
     ) -> str:
         expires = expires_at or (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
-        data = f"{quote_id}:{amount:.2f}:{currency}:{payer_id}:{expires}"
+        # Same text as the TypeScript handler's amount.toFixed(2), or tokens do not
+        # verify across the two implementations (0.125 is "0.13" there, not "0.12").
+        data = f"{quote_id}:{_js_to_fixed_2(amount)}:{currency}:{payer_id}:{expires}"
         sig = hmac.new(self.secret_key.encode("utf-8"), data.encode("utf-8"), hashlib.sha256).hexdigest()
         token_dict = {
             "quoteId": quote_id,
@@ -166,7 +169,7 @@ class X402PaymentHandler:
             if datetime.now(timezone.utc) > expires_dt:
                 return PaymentVerificationResult(verified=False, error="Payment proof token has expired")
 
-            data = f"{decoded['quoteId']}:{float(decoded['amount']):.2f}:{decoded['currency']}:{decoded['payerId']}:{decoded['expiresAt']}"
+            data = f"{decoded['quoteId']}:{_js_to_fixed_2(decoded['amount'])}:{decoded['currency']}:{decoded['payerId']}:{decoded['expiresAt']}"
             expected_sig = hmac.new(self.secret_key.encode("utf-8"), data.encode("utf-8"), hashlib.sha256).hexdigest()
 
             if not hmac.compare_digest(expected_sig, decoded["sig"]):

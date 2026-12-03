@@ -31,6 +31,20 @@ def _js_number_text(value: float) -> str:
     return mantissa + "e" + ("+" if int(exponent) >= 0 else "-") + str(abs(int(exponent)))
 
 
+def _js_to_fixed_2(value: float | str) -> str:
+    """Number(value).toFixed(2) exactly as JavaScript prints it."""
+    numeric = float(value)
+    if abs(numeric) >= 1e21:
+        return _js_number_text(numeric)
+    # Match JS toFixed(2): binary64 input, ties away from zero.
+    with localcontext() as ctx:
+        ctx.prec = 400
+        if numeric == 0:
+            numeric = 0.0
+        return format(Decimal.from_float(numeric).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f")
+
+
 class NegotiationEngine:
     def __init__(
         self,
@@ -220,17 +234,8 @@ class NegotiationEngine:
         ], ensure_ascii=False, separators=(",", ":"))
         if currency.upper() == "XNO":
             amount = xno_to_raw(total_price)
-        elif abs(float(total_price)) >= 1e21:
-            amount = _js_number_text(float(total_price))
         else:
-            # Match JS toFixed(2): binary64 input, ties away from zero.
-            with localcontext() as ctx:
-                ctx.prec = 400
-                numeric_total = float(total_price)
-                if numeric_total == 0:
-                    numeric_total = 0.0
-                amount = format(Decimal.from_float(numeric_total).quantize(
-                    Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f")
+            amount = _js_to_fixed_2(total_price)
         quantity_text = _js_number_text(quantity)
         serialized = f"{quote_id}:{sku}:{quantity_text}:{amount}:{currency.upper()}:{expires_at}:{agent_id}:{client_nonce}:{instructions}"
         return hmac.new(
